@@ -1,0 +1,1404 @@
+<!-- ... existing code ... -->
+        /* 病害虫の警告アニメーション */
+        @keyframes pest-wiggle {
+            0%, 100% { transform: rotate(-6deg) scale(1); }
+            50% { transform: rotate(6deg) scale(1.12); }
+        }
+        .pest-alert {
+            animation: pest-wiggle 0.6s infinite ease-in-out;
+            filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.9));
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+    <!-- カスタム通知トースト（alertの代替） -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- カスタム確認モーダル（confirmの代替） -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <h3 id="modal-title" class="text-xl font-extrabold text-slate-800 mb-2">確認</h3>
+            <p id="modal-message" class="text-slate-600 text-sm mb-6">本当によろしいですか？</p>
+            <div class="flex gap-3 justify-end">
+                <button id="modal-cancel" class="px-4 py-2 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition">キャンセル</button>
+                <button id="modal-confirm" class="px-5 py-2 rounded-xl font-bold bg-rose-500 text-white hover:bg-rose-600 shadow-md transition">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 空き地タップ時のタネ選択モーダル -->
+    <div id="seed-select-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl transform transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-extrabold text-emerald-900 flex items-center gap-2">
+                    <i class="fa-solid fa-seedling text-emerald-500"></i> どのタネを植えますか？
+                </h3>
+                <button id="seed-modal-close" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 font-bold mb-3">選択したタネをこの区画に植えます（所持金: <span id="seed-modal-coins" class="text-amber-600">0 G</span>）</p>
+            <div id="seed-modal-list" class="flex flex-col gap-2 mb-3">
+                <!-- JSでタネ選択肢を生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ヘッダー -->
+<!-- ... existing code ... -->
+                    <div class="bg-emerald-50 rounded-2xl p-3 border border-emerald-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-emerald-700">累計出荷額 (ランキング対象)</p>
+                            <p id="stat-total-earned" class="text-xl sm:text-2xl font-extrabold text-emerald-600">0 G</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-emerald-400/20 flex items-center justify-center text-emerald-500 text-xl">
+                            <i class="fa-solid fa-trophy"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 季節＆天気ステータスバー -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span id="season-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-pink-100 text-pink-700 shadow-sm">
+                        🌸 春（Spring）
+                    </span>
+                    <span id="season-desc" class="text-[11px] font-bold text-slate-600">
+                        心地よい陽気で成長速度+15%！
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="weather-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 shadow-sm">
+                        <i class="fa-solid fa-sun mr-1"></i>晴れ
+                    </span>
+                    <span id="weather-desc" class="text-[11px] font-bold text-slate-500 hidden sm:inline">
+                        標準的な天気
+                    </span>
+                </div>
+            </div>
+
+            <!-- 農地グリッド（最大 30x30 = 900区画対応） -->
+            <div class="bg-emerald-800/10 rounded-3xl p-4 sm:p-5 border-2 border-emerald-200/80 shadow-inner flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-extrabold text-emerald-900 flex items-center gap-1.5 text-sm sm:text-base">
+                            <i class="fa-solid fa-tractor text-emerald-600"></i> マイ農地
+                        </h2>
+                        <span id="grid-size-badge" class="text-xs font-extrabold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full shadow-sm">
+                            3×3 (9マス)
+                        </span>
+                    </div>
+                    <button id="btn-expand-land" class="text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl shadow transition active:scale-95 flex items-center gap-1.5">
+                        <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+                        <span id="expand-land-text">4×4に拡張 (300G)</span>
+                    </button>
+                </div>
+
+                <!-- 農地表示オプション（マス数が多い時用のサイズ切替） -->
+                <div class="flex items-center justify-between text-[11px] text-emerald-800 font-bold bg-white/60 px-3 py-1.5 rounded-xl">
+                    <span>空き地タップで種選択 / 収穫道具で範囲収穫！</span>
+                    <div class="flex items-center gap-1">
+                        <span>表示サイズ:</span>
+                        <button type="button" data-zoom="sm" class="zoom-btn px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200">小</button>
+                        <button type="button" data-zoom="md" class="zoom-btn px-2 py-0.5 rounded bg-emerald-600 text-white">中</button>
+                        <button type="button" data-zoom="lg" class="zoom-btn px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200">大</button>
+                    </div>
+                </div>
+
+                <!-- スクロール可能な農地コンテナ -->
+                <div id="farm-grid-wrapper" class="w-full max-h-[420px] overflow-auto rounded-2xl p-2 bg-emerald-900/10 border border-emerald-900/10 flex justify-center items-start">
+                    <div id="farm-grid" class="grid gap-1.5 sm:gap-2 mx-auto">
+                        <!-- JSでグリッドサイズ分の農地タイルを生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ツール＆種選択パレット -->
+            <div class="bg-white rounded-3xl p-4 shadow-md border border-slate-100">
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-xs font-extrabold text-slate-500">【1】道具・雑草対策・タネを選んで農地をタップ！</p>
+                    <span id="current-harvester-badge" class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                        装備中: 素手 (1×1収穫)
+                    </span>
+                </div>
+                <div id="tool-palette" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                    <!-- JSでツールボタンを生成 -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 右カラム：ランキング・ショップ・図鑑（5カラム） -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- タブ切り替え -->
+            <div class="bg-white rounded-3xl shadow-md border border-slate-100 overflow-hidden flex flex-col flex-1">
+                <div class="flex border-b border-slate-100 bg-slate-50/50">
+                    <button data-tab="ranking" class="tab-btn flex-1 py-3.5 text-xs sm:text-sm font-extrabold text-emerald-600 border-b-2 border-emerald-500 bg-white transition">
+                        <i class="fa-solid fa-crown text-amber-400 mr-1"></i>ランキング
+                    </button>
+                    <button data-tab="shop" class="tab-btn flex-1 py-3.5 text-xs sm:text-sm font-extrabold text-slate-500 hover:text-slate-700 transition">
+                        <i class="fa-solid fa-store text-amber-500 mr-1"></i>道具・土地拡張
+                    </button>
+                    <button data-tab="guide" class="tab-btn flex-1 py-3.5 text-xs sm:text-sm font-extrabold text-slate-500 hover:text-slate-700 transition">
+                        <i class="fa-solid fa-book-open mr-1"></i>図鑑・管理
+                    </button>
+                </div>
+
+                <!-- タブ1：全国ランキング（他ユーザーのデータ表示） -->
+                <div id="tab-ranking" class="p-4 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <p class="text-xs font-bold text-slate-500">クラウド上の全プレイヤー累計出荷額</p>
+                        <button id="btn-refresh-ranking" class="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-rotate-right"></i> 更新
+                        </button>
+                    </div>
+                    <div id="ranking-list" class="flex-1 overflow-y-auto max-h-[420px] flex flex-col gap-2 pr-1">
+                        <div class="text-center py-8 text-slate-400 text-sm font-bold">
+                            <i class="fa-solid fa-spinner fa-spin mr-1"></i>ランキングを読み込み中...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- タブ2：収穫道具ショップ＆土地拡張 -->
+                <div id="tab-shop" class="p-4 hidden flex-1 flex flex-col gap-4 overflow-y-auto max-h-[480px]">
+                    <!-- 土地拡張カード -->
+                    <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="font-extrabold text-sm text-emerald-900"><i class="fa-solid fa-map text-emerald-600 mr-1"></i>農地の拡張（最大 30×30）</h3>
+                            <span id="shop-grid-size" class="text-xs font-extrabold text-emerald-700">現在: 3×3</span>
+                        </div>
+                        <p class="text-[11px] text-emerald-700 mb-3">農地を広げると一度にたくさんの作物を育てられます！</p>
+                        <button id="btn-shop-expand" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow transition">
+                            4×4 マスへ拡張する (300 G)
+                        </button>
+                    </div>
+
+                    <!-- 収穫道具アップグレード一覧 -->
+                    <div>
+                        <h3 class="font-extrabold text-sm text-slate-700 mb-2"><i class="fa-solid fa-toolbox text-amber-500 mr-1"></i>収穫道具ショップ（性能UPで範囲収穫！）</h3>
+                        <div id="harvester-shop-list" class="flex flex-col gap-2">
+                            <!-- JSで収穫道具リストを生成 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- タブ3：作物図鑑＆データ削除（リセット） -->
+                <div id="tab-guide" class="p-4 hidden flex-1 flex flex-col justify-between gap-4 overflow-y-auto max-h-[480px]">
+                    <div>
+                        <h3 class="font-extrabold text-sm text-slate-700 mb-2">🌱 栽培できる作物一覧</h3>
+                        <div id="crop-catalog" class="flex flex-col gap-2">
+                            <!-- JSで作物データを表示 -->
+                        </div>
+                    </div>
+
+                    <div class="bg-rose-50 rounded-2xl p-4 border border-rose-200 mt-4">
+                        <h4 class="font-extrabold text-xs text-rose-800 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i>セーブデータ管理</h4>
+                        <p class="text-[11px] text-rose-600 mb-3">農園データを初期状態（500G・3×3更地）に戻し、クラウド上の記録を削除します。</p>
+                        <button id="btn-reset-data" class="w-full py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs rounded-xl shadow transition">
+                            データをリセット（削除）する
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+<!-- ... existing code ... -->
+        const CROPS = {
+            radish: {
+                id: 'radish',
+                name: 'ラディッシュ',
+                difficulty: 1,
+                difficultyLabel: '★☆☆☆ 初心者向け',
+                pestChance: 0.012, // 毎秒の病害虫発生ベース確率
+                seedCost: 20,
+                sellPrice: 45,
+                growTime: 10,
+                icon: '🌱',
+                midIcon: '🌿',
+                emoji: '🥕',
+                desc: '丈夫で病気に強い初心者向けの根菜。'
+            },
+            tomato: {
+                id: 'tomato',
+                name: '完熟トマト',
+                difficulty: 2,
+                difficultyLabel: '★★☆☆ ふつう',
+                pestChance: 0.022,
+                seedCost: 60,
+                sellPrice: 145,
+                growTime: 25,
+                icon: '🌱',
+                midIcon: '🪴',
+                emoji: '🍅',
+                desc: '雨や湿気に少し弱い太陽の野菜。'
+            },
+            corn: {
+                id: 'corn',
+                name: 'スイートコーン',
+                difficulty: 3,
+                difficultyLabel: '★★★☆ むずかしい',
+                pestChance: 0.032,
+                seedCost: 150,
+                sellPrice: 380,
+                growTime: 45,
+                icon: '🌱',
+                midIcon: '🌾',
+                emoji: '🌽',
+                desc: '甘いため害虫が寄り付きやすい主力作物。'
+            },
+            melon: {
+                id: 'melon',
+                name: '高級メロン',
+                difficulty: 4,
+                difficultyLabel: '★★★★ 激ムズ',
+                pestChance: 0.045,
+                seedCost: 400,
+                sellPrice: 1100,
+                growTime: 80,
+                icon: '🌱',
+                midIcon: '🍃',
+                emoji: '🍈',
+                desc: '病害虫管理が必須！成功すれば超豪華報酬。'
+            }
+        };
+
+        // 収穫道具マスター（性能が高いほど価格も高くなり、範囲収穫＆売却ボーナス付与）
+        const HARVESTERS = [
+            {
+                id: 'hand',
+                name: '素手（基本）',
+                radius: 0, // 0 = 1x1マス
+                rangeLabel: '1×1 マス収穫',
+                bonusMult: 1.0,
+                cost: 0,
+                icon: 'fa-hand-sparkles',
+                desc: '基本の収穫方法。1マスずつ丁寧に収穫します。'
+            },
+            {
+                id: 'sickle',
+                name: '鋼鉄のカマ',
+                radius: 1, // 1 = 3x3マス
+                rangeLabel: '3×3 マス範囲収穫',
+                bonusMult: 1.05,
+                cost: 800,
+                icon: 'fa-sickle',
+                faFallback: 'fa-scissors',
+                desc: '周囲3×3マスを一気に刈り取り！売値も5%UP。'
+            },
+            {
+                id: 'cultivator',
+                name: '小型ハーベスター',
+                radius: 2, // 2 = 5x5マス
+                rangeLabel: '5×5 マス範囲収穫',
+                bonusMult: 1.12,
+                cost: 4500,
+                icon: 'fa-tractor',
+                desc: '周囲5×5マスを高速収穫！売値12%UP。'
+            },
+            {
+                id: 'combine',
+                name: '大型コンバイン',
+                radius: 3, // 3 = 7x7マス
+                rangeLabel: '7×7 マス範囲収穫',
+                bonusMult: 1.20,
+                cost: 20000,
+                icon: 'fa-truck-monster',
+                desc: '広大な7×7マスを一網打尽！売値20%UP。'
+            },
+            {
+                id: 'mega_drone',
+                name: 'AI自動収穫ドローン群',
+                radius: 4, // 4 = 9x9マス
+                rangeLabel: '9×9 マス超範囲収穫',
+                bonusMult: 1.35,
+                cost: 85000,
+                icon: 'fa-helicopter',
+                desc: '農地を覆う9×9マスを瞬時に収穫！売値35%UP。'
+            }
+        ];
+
+        const TOOLS = [
+            { id: 'harvest', name: '収穫道具', icon: 'fa-hand-sparkles', color: 'bg-amber-500 text-white', costText: '装備中' },
+            { id: 'water', name: 'じょうろ', icon: 'fa-droplet', color: 'bg-sky-500 text-white', costText: '無料' },
+            { id: 'spray', name: '駆除スプレー', icon: 'fa-spray-can-sparkles', color: 'bg-rose-500 text-white', costText: '10G' },
+            { id: 'radish', name: 'ラディッシュ', emoji: '🥕', cost: 20, diff: '★1' },
+            { id: 'tomato', name: 'トマト', emoji: '🍅', cost: 60, diff: '★2' },
+            { id: 'corn', name: 'コーン', emoji: '🌽', cost: 150, diff: '★3' },
+            { id: 'melon', name: 'メロン', emoji: '🍈', cost: 400, diff: '★4' }
+        ];
+
+        // ==========================================
+        // 2. ゲームマスターデータ（四季・天気・病害虫・作物・道具）
+        // ==========================================
+        const SEASONS = {
+            spring: {
+                id: 'spring',
+                name: '🌸 春（Spring）',
+                speedMult: 1.15,
+                sellMult: 1.0,
+                weedChance: 0.015,
+                badgeClass: 'bg-pink-100 text-pink-700 border border-pink-200',
+                desc: '暖かな陽気で成長速度+15%！'
+            },
+            summer: {
+                id: 'summer',
+                name: '🌻 夏（Summer）',
+                speedMult: 1.25,
+                sellMult: 1.05,
+                weedChance: 0.032, // 夏は雑草が伸びやすい
+                badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+                desc: '太陽サンサンで成長+25%！ただし雑草が伸びやすい'
+            },
+            autumn: {
+                id: 'autumn',
+                name: '🍁 秋（Autumn）',
+                speedMult: 1.0,
+                sellMult: 1.15, // 実りの秋で売値UP
+                weedChance: 0.012,
+                badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200',
+                desc: '実りの秋！全作物の出荷額が+15%アップ'
+            },
+            winter: {
+                id: 'winter',
+                name: '❄️ 冬（Winter）',
+                speedMult: 0.80,
+                sellMult: 1.25, // 冬は希少価値で売値UP
+                weedChance: 0.004,
+                badgeClass: 'bg-sky-100 text-sky-800 border border-sky-200',
+                desc: '寒さで成長はゆっくり(-20%)だが売値+25%＆雑草激減'
+            }
+        };
+        const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
+
+        const WEATHERS = {
+            sunny: {
+                id: 'sunny',
+                name: '晴れ',
+                icon: 'fa-sun',
+                speedMult: 1.0,
+                pestMult: 1.0,
+                autoWater: false,
+                badgeClass: 'bg-amber-100 text-amber-700',
+                desc: '標準的な穏やかな天気'
+            },
+            clear: {
+                id: 'clear',
+                name: '快晴・微風',
+                icon: 'fa-wind',
+                speedMult: 1.4,
+                pestMult: 0.6,
+                autoWater: false,
+                badgeClass: 'bg-emerald-100 text-emerald-700',
+                desc: '成長1.4倍＆病害虫が減りやすい！'
+            },
+            rain: {
+                id: 'rain',
+                name: '恵みの雨',
+                icon: 'fa-cloud-rain',
+                speedMult: 1.1,
+                pestMult: 1.2,
+                autoWater: true,
+                badgeClass: 'bg-sky-100 text-sky-700',
+                desc: '畑全体に自動で水やり効果！'
+            },
+            storm: {
+                id: 'storm',
+                name: 'ジメジメ曇天',
+                icon: 'fa-cloud-bolt',
+                speedMult: 0.75,
+                pestMult: 2.0,
+                autoWater: false,
+                badgeClass: 'bg-purple-100 text-purple-700',
+                desc: '成長低下＆病害虫リスク2倍！'
+            }
+        };
+
+        const PEST_TYPES = [
+            { id: 'caterpillar', name: 'アオムシ発生', emoji: '🐛' },
+            { id: 'mildew', name: 'うどんこ病', emoji: '🦠' }
+        ];
+
+        const CROPS = {
+            radish: {
+                id: 'radish',
+                name: 'ラディッシュ',
+                difficulty: 1,
+                difficultyLabel: '★☆☆☆ 初心者向け',
+                pestChance: 0.012, // 毎秒の病害虫発生ベース確率
+                seedCost: 20,
+                sellPrice: 45,
+                growTime: 10,
+                icon: '🌱',
+                midIcon: '🌿',
+                emoji: '🥕',
+                desc: '丈夫で病気に強い初心者向けの根菜。'
+            },
+            tomato: {
+                id: 'tomato',
+                name: '完熟トマト',
+                difficulty: 2,
+                difficultyLabel: '★★☆☆ ふつう',
+                pestChance: 0.022,
+                seedCost: 60,
+                sellPrice: 145,
+                growTime: 25,
+                icon: '🌱',
+                midIcon: '🪴',
+                emoji: '🍅',
+                desc: '雨や湿気に少し弱い太陽の野菜。'
+            },
+            corn: {
+                id: 'corn',
+                name: 'スイートコーン',
+                difficulty: 3,
+                difficultyLabel: '★★★☆ むずかしい',
+                pestChance: 0.032,
+                seedCost: 150,
+                sellPrice: 380,
+                growTime: 45,
+                icon: '🌱',
+                midIcon: '🌾',
+                emoji: '🌽',
+                desc: '甘いため害虫が寄り付きやすい主力作物。'
+            },
+            melon: {
+                id: 'melon',
+                name: '高級メロン',
+                difficulty: 4,
+                difficultyLabel: '★★★★ 激ムズ',
+                pestChance: 0.045,
+                seedCost: 400,
+                sellPrice: 1100,
+                growTime: 80,
+                icon: '🌱',
+                midIcon: '🍃',
+                emoji: '🍈',
+                desc: '病害虫管理が必須！成功すれば超豪華報酬。'
+            }
+        };
+
+        // 収穫道具マスター（素手 → 銅・鉄・金・ダイヤのかま → 大型農機具まで段階強化）
+        const HARVESTERS = [
+            {
+                id: 'hand',
+                name: '素手（基本）',
+                radius: 0, // 0 = 1x1マス
+                rangeLabel: '1×1 マス収穫',
+                bonusMult: 1.0,
+                cost: 0,
+                icon: 'fa-hand-sparkles',
+                desc: '基本の収穫方法。1マスずつ丁寧に収穫します。'
+            },
+            {
+                id: 'copper_sickle',
+                name: '銅のかま',
+                radius: 1, // 1 = 3x3マス
+                rangeLabel: '3×3 マス範囲収穫',
+                bonusMult: 1.04,
+                cost: 150,
+                icon: 'fa-scissors',
+                desc: '銅製の軽いカマ。周囲3×3マスをまとめて収穫＆売値4%UP！'
+            },
+            {
+                id: 'iron_sickle',
+                name: '鉄のかま',
+                radius: 1, // 3x3マス
+                rangeLabel: '3×3 マス範囲収穫',
+                bonusMult: 1.10,
+                cost: 600,
+                icon: 'fa-scissors',
+                desc: '切れ味抜群の鉄製カマ。3×3マス収穫＆売値10%UP！'
+            },
+            {
+                id: 'gold_sickle',
+                name: '金のかま',
+                radius: 2, // 2 = 5x5マス
+                rangeLabel: '5×5 マス範囲収穫',
+                bonusMult: 1.18,
+                cost: 2200,
+                icon: 'fa-wand-magic-sparkles',
+                desc: '黄金に輝く名工のカマ。周囲5×5マスを一気に収穫＆売値18%UP！'
+            },
+            {
+                id: 'diamond_sickle',
+                name: 'ダイヤのかま',
+                radius: 3, // 3 = 7x7マス
+                rangeLabel: '7×7 マス範囲収穫',
+                bonusMult: 1.28,
+                cost: 6500,
+                icon: 'fa-gem',
+                desc: '最高峰のダイヤモンド製カマ！7×7マスを一網打尽＆売値28%UP！'
+            },
+            {
+                id: 'combine',
+                name: '大型コンバイン',
+                radius: 4, // 4 = 9x9マス
+                rangeLabel: '9×9 マス範囲収穫',
+                bonusMult: 1.38,
+                cost: 22000,
+                icon: 'fa-tractor',
+                desc: '広大な9×9マスを高速収穫！売値38%UP。'
+            },
+            {
+                id: 'mega_drone',
+                name: 'AI自動収穫ドローン群',
+                radius: 5, // 5 = 11x11マス
+                rangeLabel: '11×11 マス超範囲収穫',
+                bonusMult: 1.50,
+                cost: 85000,
+                icon: 'fa-helicopter',
+                desc: '農地を覆う11×11マスを瞬時に収穫！売値50%UP。'
+            }
+        ];
+
+        const TOOLS = [
+            { id: 'harvest', name: '収穫道具', icon: 'fa-hand-sparkles', color: 'bg-amber-500 text-white', costText: '装備中' },
+            { id: 'water', name: 'じょうろ', icon: 'fa-droplet', color: 'bg-sky-500 text-white', costText: '無料' },
+            { id: 'spray', name: '駆除スプレー', icon: 'fa-spray-can-sparkles', color: 'bg-rose-500 text-white', costText: '10G' },
+            { id: 'weed_cut', name: '草刈り鎌', icon: 'fa-leaf', color: 'bg-lime-600 text-white', costText: '5G' },
+            { id: 'mulch', name: '防草シート', icon: 'fa-shield-halved', color: 'bg-slate-700 text-white', costText: '25G' },
+            { id: 'radish', name: 'ラディッシュ', emoji: '🥕', cost: 20, diff: '★1' },
+            { id: 'tomato', name: 'トマト', emoji: '🍅', cost: 60, diff: '★2' },
+            { id: 'corn', name: 'コーン', emoji: '🌽', cost: 150, diff: '★3' },
+            { id: 'melon', name: 'メロン', emoji: '🍈', cost: 400, diff: '★4' }
+        ];
+
+        // ==========================================
+        // 3. ゲーム状態管理・変数初期化
+        // ==========================================
+        const MAX_GRID_SIZE = 30;
+
+        function createEmptyPlot() {
+            return {
+                cropId: null,
+                plantedAt: null,
+                watered: false,
+                progress: 0,
+                pest: null,
+                pestDamage: 0,
+                hasWeed: false,   // 雑草が生えているか
+                hasMulch: false   // 雑草対策の防草マルチシートが敷かれているか
+            };
+        }
+
+        function createInitialState() {
+            return {
+                farmName: 'みどり農園',
+                coins: 500,
+                totalEarned: 0,
+                season: 'spring', // 'spring' | 'summer' | 'autumn' | 'winter'
+                weather: 'sunny',
+                gridSize: 3, // 初期 3x3 〜 最大 30x30
+                harvesterLevel: 0, // HARVESTERSのインデックス
+                plots: Array.from({ length: 9 }, () => createEmptyPlot()),
+                updatedAt: Date.now()
+            };
+        }
+
+        let gameState = createInitialState();
+        let selectedTool = 'harvest'; // デフォルトは収穫/タネ選択モード
+        let tileZoom = 'md'; // 'sm' | 'md' | 'lg'
+        let currentUser = null;
+        let weatherTimer = 45;
+        let seasonTimer = 120; // 120秒ごとに季節が巡る
+        let saveTimeout = null;
+        let unsubscribeRankings = null;
+
+        // 農地拡張コスト計算（3x3->4x4は300G、以降段階的に上昇）
+        function getExpandCost(currentSize) {
+            if (currentSize >= MAX_GRID_SIZE) return 0;
+            const step = currentSize - 2; // 3->1, 4->2, ...
+            return Math.floor(300 * Math.pow(step, 1.85));
+        }
+
+        // 農地を拡張する処理（既存の作物の座標を維持したまま行・列を追加）
+        function expandLand() {
+            const currentSize = gameState.gridSize || 3;
+            if (currentSize >= MAX_GRID_SIZE) {
+                showToast('すでに最大の30×30マスまで拡張されています！', 'info');
+                return;
+            }
+            const cost = getExpandCost(currentSize);
+            if (gameState.coins < cost) {
+                showToast(`土地拡張の費用（${cost.toLocaleString()}G）が足りません！`, 'error');
+                return;
+            }
+
+            const nextSize = currentSize + 1;
+            const newPlots = Array.from({ length: nextSize * nextSize }, () => createEmptyPlot());
+
+            // 既存の作物を左上基準で新グリッドへコピー
+            for (let r = 0; r < currentSize; r++) {
+                for (let c = 0; c < currentSize; c++) {
+                    const oldIdx = r * currentSize + c;
+                    const newIdx = r * nextSize + c;
+                    if (gameState.plots[oldIdx]) {
+                        newPlots[newIdx] = gameState.plots[oldIdx];
+                    }
+                }
+            }
+
+            gameState.coins -= cost;
+            gameState.gridSize = nextSize;
+            gameState.plots = newPlots;
+
+            // マスが増えたら見やすいように自動ズーム調整
+            if (nextSize >= 12 && tileZoom === 'lg') tileZoom = 'md';
+            if (nextSize >= 20 && tileZoom === 'md') tileZoom = 'sm';
+
+            showToast(`🎉 農地を ${nextSize}×${nextSize}（${nextSize * nextSize}マス）に拡張しました！`, 'success');
+            renderAll();
+            scheduleSave();
+        }
+// ... existing code ...
+                if (snap.exists()) {
+                    const data = snap.data();
+                    const now = Date.now();
+                    const elapsedSec = Math.max(0, (now - (data.updatedAt || now)) / 1000);
+
+                    gameState = {
+                        ...createInitialState(),
+                        ...data
+                    };
+
+                    // グリッドサイズと配列長の整合性保証
+                    const gSize = Math.min(MAX_GRID_SIZE, Math.max(3, gameState.gridSize || 3));
+                    gameState.gridSize = gSize;
+                    if (!Array.isArray(gameState.plots) || gameState.plots.length !== gSize * gSize) {
+                        const fixedPlots = Array.from({ length: gSize * gSize }, (_, i) => gameState.plots?.[i] || createEmptyPlot());
+                        gameState.plots = fixedPlots;
+                    }
+
+                    // オフライン中の時間経過による成長反映（病害虫がいない健康な作物のみ）
+                    if (Array.isArray(gameState.plots)) {
+                        const w = WEATHERS[gameState.weather] || WEATHERS.sunny;
+                        const s = SEASONS[gameState.season] || SEASONS.spring;
+                        gameState.plots.forEach(plot => {
+                            if (plot.cropId && plot.progress < 100 && !plot.pest) {
+                                const crop = CROPS[plot.cropId];
+                                if (crop) {
+                                    const waterMult = plot.watered ? 2 : 1;
+                                    const mulchMult = plot.hasMulch ? 1.1 : 1.0;
+                                    const gain = (100 / crop.growTime) * waterMult * mulchMult * w.speedMult * s.speedMult * elapsedSec;
+                                    plot.progress = Math.min(100, (plot.progress || 0) + gain);
+                                }
+                            }
+                        });
+                    }
+
+                    renderAll();
+                    setCloudStatus('saved');
+                    showToast('クラウドから農園データを復元しました！', 'success');
+                } else {
+                    // 初回ログイン時は初期データを保存
+                    await saveToFirestore();
+                }
+            } catch (error) {
+// ... existing code ...
+        // ==========================================
+        // 7. ゲームアクション＆ループ（四季・天気・病害虫・雑草対策・範囲収穫）
+        // ==========================================
+        function plantSeedAt(index, cropId) {
+            const plot = gameState.plots[index];
+            if (!plot) return false;
+            if (plot.hasWeed) {
+                showToast('🌿 雑草が生えていて植えられません！「草刈り鎌(5G)」で除草してください', 'warning');
+                return false;
+            }
+            if (plot.cropId) {
+                showToast('すでに作物が育っています', 'warning');
+                return false;
+            }
+            const crop = CROPS[cropId];
+            if (!crop) return false;
+
+            if (gameState.coins < crop.seedCost) {
+                showToast(`コインが足りません（必要: ${crop.seedCost}G）`, 'error');
+                return false;
+            }
+
+            const w = WEATHERS[gameState.weather] || WEATHERS.sunny;
+            gameState.coins -= crop.seedCost;
+            gameState.plots[index] = {
+                ...plot,
+                cropId: crop.id,
+                plantedAt: Date.now(),
+                watered: w.autoWater,
+                progress: 0,
+                pest: null,
+                pestDamage: 0,
+                hasWeed: false
+            };
+            showToast(`${crop.emoji} ${crop.name}を植えました (-${crop.seedCost}G)`, 'info');
+            renderAll();
+            scheduleSave();
+            return true;
+        }
+
+        // 空き地タップ時のタネ選択ポップアップを開く
+        function openSeedSelectModal(plotIndex) {
+            const plot = gameState.plots[plotIndex];
+            if (plot && plot.hasWeed) {
+                showToast('🌿 雑草が生えています！パレットの「草刈り鎌」で取り除いてください', 'warning');
+                return;
+            }
+
+            const modal = document.getElementById('seed-select-modal');
+            const listEl = document.getElementById('seed-modal-list');
+            const coinsEl = document.getElementById('seed-modal-coins');
+            const closeBtn = document.getElementById('seed-modal-close');
+
+            coinsEl.textContent = `${gameState.coins.toLocaleString()} G`;
+            listEl.innerHTML = '';
+
+            Object.values(CROPS).forEach(crop => {
+                const canAfford = gameState.coins >= crop.seedCost;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `flex items-center justify-between p-3 rounded-2xl border-2 text-left transition ${
+                    canAfford 
+                        ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100 active:scale-98' 
+                        : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
+                }`;
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-3xl">${crop.emoji}</span>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-extrabold text-sm text-slate-800">${crop.name}</span>
+                                <span class="text-[10px] font-bold bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">${crop.difficultyLabel}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-0.5">成長: ${crop.growTime}秒 / 売値: <strong class="text-emerald-600">${crop.sellPrice}G</strong></p>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0 ml-2">
+                        <span class="inline-block px-2.5 py-1 rounded-xl font-extrabold text-xs ${canAfford ? 'bg-amber-400 text-amber-950' : 'bg-slate-200 text-slate-500'}">
+                            ${crop.seedCost} G
+                        </span>
+                    </div>
+                `;
+                btn.onclick = () => {
+                    if (plantSeedAt(plotIndex, crop.id)) {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    }
+                };
+                listEl.appendChild(btn);
+            });
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+            closeBtn.onclick = closeModal;
+            modal.onclick = (e) => {
+                if (e.target === modal) closeModal();
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 装備中の収穫道具に応じた範囲収穫処理（防草マルチシートは維持）
+        function harvestAreaAt(centerIndex) {
+            const gSize = gameState.gridSize || 3;
+            const harvester = HARVESTERS[gameState.harvesterLevel || 0] || HARVESTERS[0];
+            const season = SEASONS[gameState.season] || SEASONS.spring;
+            const radius = harvester.radius;
+
+            const centerRow = Math.floor(centerIndex / gSize);
+            const centerCol = centerIndex % gSize;
+
+            let harvestedCount = 0;
+            let totalGain = 0;
+
+            for (let r = centerRow - radius; r <= centerRow + radius; r++) {
+                for (let c = centerCol - radius; c <= centerCol + radius; c++) {
+                    if (r >= 0 && r < gSize && c >= 0 && c < gSize) {
+                        const idx = r * gSize + c;
+                        const p = gameState.plots[idx];
+                        if (p && p.cropId && p.progress >= 100) {
+                            const crop = CROPS[p.cropId];
+                            const sellValue = Math.floor(crop.sellPrice * harvester.bonusMult * season.sellMult);
+                            totalGain += sellValue;
+                            harvestedCount++;
+                            const keepMulch = !!p.hasMulch;
+                            gameState.plots[idx] = {
+                                ...createEmptyPlot(),
+                                hasMulch: keepMulch
+                            };
+                        }
+                    }
+                }
+            }
+
+            if (harvestedCount > 0) {
+                gameState.coins += totalGain;
+                gameState.totalEarned += totalGain;
+                const bonusText = harvester.bonusMult > 1 ? ` (道具ボーナス+${Math.round((harvester.bonusMult - 1) * 100)}%)` : '';
+                showToast(`🌾 ${harvester.name}で ${harvestedCount}マス収穫！ +${totalGain.toLocaleString()}G${bonusText}`, 'success');
+                renderAll();
+                scheduleSave();
+                return true;
+            }
+            return false;
+        }
+
+        function advanceSeason() {
+            const currentIdx = SEASON_ORDER.indexOf(gameState.season || 'spring');
+            const nextKey = SEASON_ORDER[(currentIdx + 1) % SEASON_ORDER.length];
+            gameState.season = nextKey;
+            const s = SEASONS[nextKey];
+            showToast(`🗓️ 季節が「${s.name}」に移り変わりました！（${s.desc}）`, 'info');
+            renderSeasonAndWeather();
+            scheduleSave();
+        }
+
+        function changeWeatherRandomly() {
+            const keys = Object.keys(WEATHERS);
+            const otherKeys = keys.filter(k => k !== gameState.weather);
+            const nextKey = otherKeys[Math.floor(Math.random() * otherKeys.length)];
+            gameState.weather = nextKey;
+            const w = WEATHERS[nextKey];
+
+            if (w.autoWater) {
+                gameState.plots.forEach(p => {
+                    if (p.cropId && p.progress < 100) p.watered = true;
+                });
+                showToast(`🌧️ 天気が「${w.name}」に変化！畑全体が潤いました！`, 'info');
+            } else {
+                showToast(`天気が「${w.name}」に変わりました（${w.desc}）`, 'info');
+            }
+            renderSeasonAndWeather();
+            renderFarmGrid();
+            scheduleSave();
+        }
+
+        function handlePlotClick(index) {
+            const plot = gameState.plots[index];
+
+            // 1. 収穫可能な作物が植わっている場合は装備中の収穫道具で範囲収穫！
+            if (plot.cropId && plot.progress >= 100) {
+                harvestAreaAt(index);
+                return;
+            }
+
+            // 2. 雑草対策ツール（草刈り鎌 / 防草シート）の処理
+            if (selectedTool === 'weed_cut') {
+                if (!plot.hasWeed) {
+                    showToast('この区画には雑草は生えていません', 'info');
+                    return;
+                }
+                if (gameState.coins < 5) {
+                    showToast('草刈りの費用（5G）が足りません！', 'error');
+                    return;
+                }
+                gameState.coins -= 5;
+                plot.hasWeed = false;
+                showToast('🌿 雑草をきれいに刈り取りました！ (-5G)', 'success');
+                renderAll();
+                scheduleSave();
+                return;
+            }
+
+            if (selectedTool === 'mulch') {
+                if (plot.hasMulch) {
+                    showToast('すでに防草マルチシートが敷かれています！', 'info');
+                    return;
+                }
+                if (plot.hasWeed) {
+                    showToast('先に「草刈り鎌」で雑草を取り除いてください！', 'warning');
+                    return;
+                }
+                if (gameState.coins < 25) {
+                    showToast('防草シートの費用（25G）が足りません！', 'error');
+                    return;
+                }
+                gameState.coins -= 25;
+                plot.hasMulch = true;
+                showToast('🛡️ 防草マルチシートを敷設！雑草を完全防止＆成長+10% (-25G)', 'success');
+                renderAll();
+                scheduleSave();
+                return;
+            }
+
+            // 3. 空き地をタップした場合
+            if (!plot.cropId) {
+                if (plot.hasWeed) {
+                    showToast('🌿 雑草が邪魔で植えられません！「草刈り鎌(5G)」で除草してください', 'warning');
+                    return;
+                }
+                if (CROPS[selectedTool]) {
+                    // パレットで直接タネを選択中ならそのまま植える
+                    plantSeedAt(index, selectedTool);
+                } else {
+                    // それ以外なら「何の種を植えるか選択モーダル」を開く
+                    openSeedSelectModal(index);
+                }
+                return;
+            }
+
+            // 4. 成長中の作物が植わっている区画をタップした場合
+            if (selectedTool === 'spray') {
+                if (!plot.pest) {
+                    showToast('この作物は健康です！病害虫はいません', 'info');
+                    return;
+                }
+                if (gameState.coins < 10) {
+                    showToast('駆除スプレーの費用（10G）が足りません！', 'error');
+                    return;
+                }
+                gameState.coins -= 10;
+                plot.pest = null;
+                plot.pestDamage = 0;
+                showToast('✨ スプレーで病害虫を駆除しました！ (-10G)', 'success');
+                renderAll();
+                scheduleSave();
+            } else if (selectedTool === 'water') {
+                if (plot.watered) {
+                    showToast('すでに十分な水があります', 'info');
+                    return;
+                }
+                plot.watered = true;
+                showToast('💧 水をあげました！成長速度2倍！', 'info');
+                renderFarmGrid();
+                scheduleSave();
+            } else {
+                // 状況確認
+                if (plot.pest) {
+                    showToast('⚠️ 病害虫が発生中！「駆除スプレー」で治してください！', 'error');
+                } else {
+                    const w = WEATHERS[gameState.weather] || WEATHERS.sunny;
+                    const s = SEASONS[gameState.season] || SEASONS.spring;
+                    const mulchMult = plot.hasMulch ? 1.1 : 1.0;
+                    const speed = (plot.watered ? 2 : 1) * mulchMult * w.speedMult * s.speedMult;
+                    const remain = Math.ceil((100 - plot.progress) / (100 / CROPS[plot.cropId].growTime) / speed);
+                    showToast(`成長中... あと約${remain}秒で収穫できます`, 'info');
+                }
+            }
+        }
+
+        // 1秒ごとの成長・四季・天気・病害虫・雑草判定ループ
+        setInterval(() => {
+            let needsRender = false;
+            const w = WEATHERS[gameState.weather] || WEATHERS.sunny;
+            const s = SEASONS[gameState.season] || SEASONS.spring;
+
+            // 季節タイマー進行
+            seasonTimer--;
+            if (seasonTimer <= 0) {
+                seasonTimer = 120;
+                advanceSeason();
+            }
+
+            // 天気タイマー進行
+            weatherTimer--;
+            if (weatherTimer <= 0) {
+                weatherTimer = 45;
+                changeWeatherRandomly();
+            }
+
+            gameState.plots.forEach((plot, idx) => {
+                // 空き地かつ防草シートなしの場合、季節に応じた確率で雑草が生える
+                if (!plot.cropId && !plot.hasWeed && !plot.hasMulch) {
+                    if (Math.random() < s.weedChance * 0.25) {
+                        plot.hasWeed = true;
+                        needsRender = true;
+                    }
+                    return;
+                }
+
+                if (plot.cropId && plot.progress < 100) {
+                    const crop = CROPS[plot.cropId];
+                    if (!crop) return;
+
+                    if (plot.pest) {
+                        // 病害虫発生中は成長ストップ＆ダメージ進行
+                        plot.pestDamage = (plot.pestDamage || 0) + 3.5;
+                        if (plot.pestDamage >= 100) {
+                            // 枯れてしまう
+                            const keepMulch = !!plot.hasMulch;
+                            gameState.plots[idx] = {
+                                ...createEmptyPlot(),
+                                hasMulch: keepMulch
+                            };
+                            showToast(`💀 病害虫により「${crop.name}」が枯れてしまいました…`, 'error');
+                            scheduleSave();
+                        }
+                        needsRender = true;
+                    } else {
+                        // 成長進行（水やり・防草シート・天気・四季ボーナス反映）
+                        const waterMult = plot.watered ? 2 : 1;
+                        const mulchMult = plot.hasMulch ? 1.1 : 1.0;
+                        const increment = (100 / crop.growTime) * waterMult * mulchMult * w.speedMult * s.speedMult;
+                        plot.progress = Math.min(100, plot.progress + increment);
+
+                        // 成長途中（15%〜90%）に確率で病害虫発生
+                        if (plot.progress > 15 && plot.progress < 90) {
+                            const chance = crop.pestChance * w.pestMult * 0.35;
+                            if (Math.random() < chance) {
+                                const pestObj = PEST_TYPES[Math.floor(Math.random() * PEST_TYPES.length)];
+                                plot.pest = pestObj.id;
+                                plot.pestDamage = 0;
+                                showToast(`⚠️ 「${crop.name}」に${pestObj.emoji}${pestObj.name}！スプレーで駆除しよう！`, 'warning');
+                            }
+                        }
+                        needsRender = true;
+                    }
+                }
+            });
+
+            if (needsRender) {
+                renderFarmGrid();
+            }
+        }, 1000);
+
+        // ==========================================
+        // 8. 画面描画（Render関数群）
+        // ==========================================
+        function renderSeasonAndWeather() {
+            const s = SEASONS[gameState.season] || SEASONS.spring;
+            const sBadge = document.getElementById('season-badge');
+            const sDesc = document.getElementById('season-desc');
+            if (sBadge && sDesc) {
+                sBadge.className = `text-xs font-extrabold px-2.5 py-1 rounded-full shadow-sm transition-all ${s.badgeClass}`;
+                sBadge.textContent = s.name;
+                sDesc.textContent = s.desc;
+            }
+
+            const w = WEATHERS[gameState.weather] || WEATHERS.sunny;
+            const badge = document.getElementById('weather-badge');
+            const desc = document.getElementById('weather-desc');
+            if (badge && desc) {
+                badge.className = `text-xs font-bold px-2.5 py-1 rounded-full shadow-sm transition-all ${w.badgeClass}`;
+                badge.innerHTML = `<i class="fa-solid ${w.icon} mr-1"></i>${w.name}`;
+                desc.textContent = w.desc;
+            }
+        }
+
+        function renderFarmGrid() {
+            const grid = document.getElementById('farm-grid');
+            const gSize = gameState.gridSize || 3;
+            grid.innerHTML = '';
+
+            // ズーム設定に応じた1タイルの最小サイズ決定
+            const tileSizes = {
+                sm: 'w-11 h-11 sm:w-12 sm:h-12 text-lg',
+                md: 'w-16 h-16 sm:w-20 sm:h-20 text-2xl sm:text-3xl',
+                lg: 'w-24 h-24 sm:w-28 sm:h-28 text-3xl sm:text-5xl'
+            };
+            const currentTileClass = tileSizes[tileZoom] || tileSizes.md;
+            const isCompact = tileZoom === 'sm' || gSize >= 10;
+
+            grid.style.gridTemplateColumns = `repeat(${gSize}, minmax(0, 1fr))`;
+            grid.style.width = 'max-content';
+
+            gameState.plots.forEach((plot, index) => {
+                const tile = document.createElement('button');
+                tile.type = 'button';
+                const pestBorder = plot.pest ? 'ring-2 sm:ring-4 ring-rose-500' : '';
+                const mulchStyle = plot.hasMulch ? 'ring-2 ring-slate-700/70' : '';
+                tile.className = `soil-tile relative rounded-xl sm:rounded-2xl shadow-sm flex flex-col items-center justify-center p-1 overflow-hidden focus:outline-none ${currentTileClass} ${plot.watered ? 'watered' : ''} ${pestBorder} ${mulchStyle}`;
+                tile.onclick = () => handlePlotClick(index);
+
+                const mulchBadge = plot.hasMulch
+                    ? `<span class="absolute bottom-0.5 right-0.5 bg-slate-800/90 text-white ${isCompact ? 'text-[7px] px-0.5' : 'text-[9px] px-1'} rounded font-extrabold" title="防草マルチシート設置済">🛡️</span>`
+                    : '';
+
+                if (!plot.cropId) {
+                    if (plot.hasWeed) {
+                        tile.innerHTML = `
+                            <div class="flex flex-col items-center justify-center">
+                                <span class="${isCompact ? 'text-base' : 'text-2xl'} leading-none">🌿</span>
+                                ${!isCompact ? '<span class="text-[9px] font-extrabold text-lime-200 bg-lime-900/70 px-1.5 rounded-full mt-0.5">雑草</span>' : ''}
+                            </div>
+                        `;
+                    } else {
+                        tile.innerHTML = `
+                            <span class="text-amber-200/40 ${isCompact ? 'text-[9px]' : 'text-xs'} font-bold">+</span>
+                            ${mulchBadge}
+                        `;
+                    }
+                } else {
+                    const crop = CROPS[plot.cropId];
+                    const isReady = plot.progress >= 100;
+                    let displayEmoji = crop.icon;
+                    if (isReady) {
+                        displayEmoji = crop.emoji;
+                    } else if (plot.progress >= 45) {
+                        displayEmoji = crop.midIcon;
+                    }
+
+                    const pestInfo = plot.pest ? PEST_TYPES.find(p => p.id === plot.pest) : null;
+
+                    tile.innerHTML = `
+                        ${plot.watered && !isReady ? `<span class="absolute top-0.5 right-1 text-sky-300 ${isCompact ? 'text-[8px]' : 'text-xs'}"><i class="fa-solid fa-droplet"></i></span>` : ''}
+                        ${pestInfo ? `<span class="absolute top-0.5 left-0.5 ${isCompact ? 'text-xs' : 'text-base sm:text-lg'} pest-alert z-10" title="${pestInfo.name}">${pestInfo.emoji}</span>` : ''}
+                        ${mulchBadge}
+                        <div class="leading-none transition-transform ${isReady ? 'crop-ready' : ''} ${pestInfo ? 'opacity-80' : ''}">
+                            ${displayEmoji}
+                        </div>
+                        <div class="w-full mt-1 px-0.5">
+                            ${isReady 
+                                ? `<span class="block text-center bg-amber-400 text-amber-950 ${isCompact ? 'text-[8px] py-0' : 'text-[10px] py-0.5'} font-extrabold rounded-full shadow">収穫</span>`
+                                : pestInfo
+                                    ? `<div class="w-full bg-rose-950/80 h-1.5 rounded-full overflow-hidden border border-rose-400">
+                                         <div class="bg-rose-500 h-full transition-all duration-300" style="width: ${100 - (plot.pestDamage || 0)}%"></div>
+                                       </div>`
+                                    : `<div class="w-full bg-black/40 h-1.5 rounded-full overflow-hidden">
+                                         <div class="bg-emerald-400 h-full transition-all duration-500" style="width: ${Math.floor(plot.progress)}%"></div>
+                                       </div>`
+                            }
+                        </div>
+                    `;
+                }
+                grid.appendChild(tile);
+            });
+        }
+
+        function renderToolPalette() {
+            const palette = document.getElementById('tool-palette');
+            palette.innerHTML = '';
+
+            const currentHarvester = HARVESTERS[gameState.harvesterLevel || 0] || HARVESTERS[0];
+            const badgeEl = document.getElementById('current-harvester-badge');
+            if (badgeEl) {
+                badgeEl.textContent = `装備中: ${currentHarvester.name} (${currentHarvester.rangeLabel})`;
+            }
+
+            TOOLS.forEach(tool => {
+                const isSelected = selectedTool === tool.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `p-1.5 sm:p-2 rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ${
+                    isSelected 
+                        ? 'border-emerald-500 bg-emerald-50 shadow-md scale-[1.03]' 
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`;
+                btn.onclick = () => {
+                    selectedTool = tool.id;
+                    renderToolPalette();
+                };
+
+                if (tool.icon) {
+                    const iconClass = tool.id === 'harvest' ? (currentHarvester.faFallback || currentHarvester.icon) : tool.icon;
+                    const labelName = tool.id === 'harvest' ? currentHarvester.name.split('（')[0] : tool.name;
+                    const subText = tool.id === 'harvest' ? currentHarvester.rangeLabel.replace('収穫', '') : tool.costText;
+
+                    btn.innerHTML = `
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl ${tool.color} flex items-center justify-center text-xs sm:text-sm shadow-sm">
+                            <i class="fa-solid ${iconClass}"></i>
+                        </div>
+                        <span class="text-[10px] sm:text-[11px] font-extrabold text-slate-700 truncate w-full text-center">${labelName}</span>
+                        <span class="text-[9px] text-slate-500 font-bold truncate w-full text-center">${subText}</span>
+                    `;
+                } else {
+                    btn.innerHTML = `
+                        <div class="relative w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100 flex items-center justify-center text-base sm:text-lg">
+                            ${tool.emoji}
+                            <span class="absolute -top-1 -right-2 bg-slate-700 text-white text-[8px] font-extrabold px-1 rounded">${tool.diff}</span>
+                        </div>
+                        <span class="text-[10px] sm:text-[11px] font-extrabold text-slate-700 truncate w-full text-center">${tool.name}</span>
+                        <span class="text-[10px] text-amber-600 font-extrabold">${tool.cost}G</span>
+                    `;
+                }
+                palette.appendChild(btn);
+            });
+        }
+
+        function renderShopAndExpansion() {
+            const gSize = gameState.gridSize || 3;
+            const isMax = gSize >= MAX_GRID_SIZE;
+            const expandCost = getExpandCost(gSize);
+
+            // ヘッダー横の拡張ボタン更新
+            const sizeBadge = document.getElementById('grid-size-badge');
+            const expandBtn = document.getElementById('btn-expand-land');
+            const expandText = document.getElementById('expand-land-text');
+
+            if (sizeBadge) sizeBadge.textContent = `${gSize}×${gSize} (${gSize * gSize}マス)`;
+            if (expandBtn && expandText) {
+                if (isMax) {
+                    expandText.textContent = '最大サイズ (30×30)';
+                    expandBtn.disabled = true;
+                    expandBtn.className = 'text-xs font-extrabold bg-slate-300 text-slate-600 px-3 py-1.5 rounded-xl cursor-not-allowed flex items-center gap-1.5';
+                } else {
+                    const nextSize = gSize + 1;
+                    expandText.textContent = `${nextSize}×${nextSize}に拡張 (${expandCost.toLocaleString()}G)`;
+                    expandBtn.disabled = false;
+                    expandBtn.className = 'text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl shadow transition active:scale-95 flex items-center gap-1.5';
+                }
+            }
+
+            // ショップタブ内の拡張カード更新
+            const shopGridSize = document.getElementById('shop-grid-size');
+            const shopExpandBtn = document.getElementById('btn-shop-expand');
+            if (shopGridSize) shopGridSize.textContent = `現在: ${gSize}×${gSize} (${gSize * gSize}マス)`;
+            if (shopExpandBtn) {
+                if (isMax) {
+                    shopExpandBtn.textContent = '最大サイズ（30×30マス）達成済み！';
+                    shopExpandBtn.disabled = true;
+                    shopExpandBtn.className = 'w-full py-2.5 bg-slate-300 text-slate-600 font-extrabold text-xs rounded-xl cursor-not-allowed';
+                } else {
+                    const nextSize = gSize + 1;
+                    shopExpandBtn.textContent = `${nextSize}×${nextSize} マスへ拡張する (${expandCost.toLocaleString()} G)`;
+                    shopExpandBtn.disabled = false;
+                    shopExpandBtn.className = 'w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow transition';
+                }
+            }
+
+            // 収穫道具ショップリスト描画
+            const listEl = document.getElementById('harvester-shop-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            const currentLvl = gameState.harvesterLevel || 0;
+
+            HARVESTERS.forEach((h, idx) => {
+                const isOwned = idx <= currentLvl;
+                const isEquipped = idx === currentLvl;
+                const isNext = idx === currentLvl + 1;
+                const canAfford = gameState.coins >= h.cost;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+                    isEquipped ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200'
+                }`;
+
+                let actionHtml = '';
+                if (isEquipped) {
+                    actionHtml = `<span class="px-2.5 py-1 rounded-xl bg-amber-500 text-white text-[10px] font-extrabold shrink-0">装備中</span>`;
+                } else if (isOwned) {
+                    actionHtml = `<span class="px-2.5 py-1 rounded-xl bg-slate-200 text-slate-600 text-[10px] font-extrabold shrink-0">購入済</span>`;
+                } else {
+                    actionHtml = `
+                        <button type="button" data-buy-harvester="${idx}" class="px-3 py-1.5 rounded-xl font-extrabold text-xs shrink-0 transition ${
+                            canAfford 
+                                ? 'bg-amber-500 hover:bg-amber-600 text-white shadow active:scale-95' 
+                                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        }">
+                            ${h.cost.toLocaleString()} G
+                        </button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl ${isEquipped ? 'bg-amber-500 text-white' : 'bg-white text-slate-600 border border-slate-200'} flex items-center justify-center text-sm shrink-0">
+                            <i class="fa-solid ${h.faFallback || h.icon}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <p class="text-xs font-extrabold text-slate-800">${h.name}</p>
+                                <span class="text-[9px] font-extrabold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">${h.rangeLabel}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-0.5">${h.desc}</p>
+                        </div>
+                    </div>
+                    ${actionHtml}
+                `;
+                listEl.appendChild(card);
+            });
+
+            // 購入ボタンイベント登録
+            listEl.querySelectorAll('[data-buy-harvester]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetIdx = Number(btn.dataset.buyHarvester);
+                    const targetH = HARVESTERS[targetIdx];
+                    if (!targetH) return;
+                    if (gameState.coins < targetH.cost) {
+                        showToast(`${targetH.name}の購入費用（${targetH.cost.toLocaleString()}G）が足りません！`, 'error');
+                        return;
+                    }
+                    gameState.coins -= targetH.cost;
+                    gameState.harvesterLevel = Math.max(gameState.harvesterLevel || 0, targetIdx);
+                    selectedTool = 'harvest';
+                    showToast(`🛠️ 「${targetH.name}」を購入＆装備しました！(${targetH.rangeLabel})`, 'success');
+                    renderAll();
+                    scheduleSave();
+                });
+            });
+        }
+// ... existing code ...
+        function renderAll() {
+            document.getElementById('farm-name-input').value = gameState.farmName;
+            document.getElementById('stat-coins').textContent = `${gameState.coins.toLocaleString()} G`;
+            document.getElementById('stat-total-earned').textContent = `${gameState.totalEarned.toLocaleString()} G`;
+            renderSeasonAndWeather();
+            renderFarmGrid();
+            renderToolPalette();
+            renderShopAndExpansion();
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // ==========================================
+        // 9. イベントリスナー登録
+        // ==========================================
+        // 農地拡張ボタン（農地ヘッダー＆ショップタブ両方）
+        document.getElementById('btn-expand-land').addEventListener('click', expandLand);
+        document.getElementById('btn-shop-expand').addEventListener('click', expandLand);
+
+        // 表示サイズ（ズーム）切替ボタン
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                tileZoom = btn.dataset.zoom;
+                document.querySelectorAll('.zoom-btn').forEach(b => {
+                    b.className = 'zoom-btn px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200';
+                });
+                btn.className = 'zoom-btn px-2 py-0.5 rounded bg-emerald-600 text-white';
+                renderFarmGrid();
+            });
+        });
+
+        // 農園名の編集・保存
+        document.getElementById('btn-save-farm-name').addEventListener('click', () => {
+            const newName = document.getElementById('farm-name-input').value.trim();
+            if (!newName) {
+                showToast('農園名を入力してください', 'warning');
+                return;
+            }
+            gameState.farmName = newName;
+            scheduleSave();
+            showToast(`農園名を「${newName}」に変更しました！`, 'success');
+        });
+
+        // タブ切り替え
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('text-emerald-600', 'border-b-2', 'border-emerald-500', 'bg-white');
+                    b.classList.add('text-slate-500');
+                });
+                btn.classList.add('text-emerald-600', 'border-b-2', 'border-emerald-500', 'bg-white');
+                btn.classList.remove('text-slate-500');
+
+                const target = btn.dataset.tab;
+                document.getElementById('tab-ranking').classList.toggle('hidden', target !== 'ranking');
+                document.getElementById('tab-shop').classList.toggle('hidden', target !== 'shop');
+                document.getElementById('tab-guide').classList.toggle('hidden', target !== 'guide');
+            });
+        });
+// ... existing code ...
